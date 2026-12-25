@@ -143,13 +143,16 @@ export function RankedBars({ rows }) {
         <li
           key={r.key}
           tabIndex={0}
-          className="group relative rounded-lg px-1 py-1.5 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-emerald-700"
+          className="group relative flex items-center gap-3 rounded-lg px-1 py-1.5 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-emerald-700"
         >
-          <div className="mb-1 flex justify-between gap-3 text-sm">
-            <span className="truncate">{r.label}</span>
-            <span className="font-semibold tabular-nums">{formatMoney(r.paise)}</span>
+          {r.icon}
+          <div className="min-w-0 flex-1">
+            <div className="mb-1 flex justify-between gap-3 text-sm">
+              <span className="truncate">{r.label}</span>
+              <span className="font-semibold tabular-nums">{formatMoney(r.paise)}</span>
+            </div>
+            <div className={`h-2.5 rounded-r ${BAR} group-hover:bg-emerald-500`} style={{ width: `${(r.paise / top) * 100}%` }} />
           </div>
-          <div className={`h-2.5 rounded-r ${BAR} group-hover:bg-emerald-500`} style={{ width: `${(r.paise / top) * 100}%` }} />
           <Tooltip
             className="right-1 bottom-full hidden group-hover:block group-focus-visible:block"
             value={formatMoney(r.paise)}

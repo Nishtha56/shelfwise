@@ -11,10 +11,12 @@
   "dependencies": {
     "@hookform/resolvers": "^5.0.0",
     "@tanstack/react-query": "^5.0.0",
+    "lucide-react": "^1.96.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "react-hook-form": "^7.55.0",
     "react-router": "^7.0.0",
+    "read-excel-file": "^9.3.32",
     "shelfwise": "file:..",
     "three": "^0.188.0",
     "zod": "^4.0.0"

@@ -5,10 +5,17 @@ A stock and expiry tracker that helps small shops see what is running out, what 
 ## Features
 
 - Accounts with separate data for each shop
+- Bulk upload of products from Excel or CSV, with a check of every row first
 - Product management with search, filters, sorting and pagination
+- Settings page where each shop adds and deletes its own product categories
 - Stock in and out with a permanent history
 - Protection against selling more than is in stock
-- Billing with a cart, cash payment, change calculation and printable saved bills
+- Billing with a cart, cash or UPI payment, change calculation and printable saved bills that show the shop’s GST number
+- Profile with picture, username, phone, GST number and password change
+- Bill history with search by customer name, phone, email or bill number, and filters for date, price range and payment method, and cash and UPI totals for the bills shown
+- Discount percent per product, applied in billing and shown on the bill
+- Optional customer name, phone and email on each bill
+- Send a bill on WhatsApp or by email
 - Stock reduces automatically when a bill is saved; expired items cannot be billed
 - Dashboard with total earned, profit, today’s sales, stock value, low stock and expiry
 - Charts for sales by day, earnings by category, top products and stock value by category, over 7, 30 or 90 days
@@ -52,6 +59,8 @@ Fill in `server/.env`:
 | `MONGODB_URI` | MongoDB Atlas connection string |
 | `JWT_SECRET` | Signs login tokens, at least 32 random characters |
 | `PORT` | API port, 5000 by default |
+| `SMTP_USER`, `SMTP_PASS` | Optional: mail account for emailing bills. Gmail needs an app password |
+| `SMTP_HOST`, `SMTP_PORT` | Optional: Gmail by default |
 
 Generate a secret with:
 
@@ -77,28 +86,35 @@ All routes start with `/api`. All except register, login, logout and health need
 | Method | Route | Purpose |
 |---|---|---|
 | POST | `/auth/register` | Create an account and log in |
-| POST | `/auth/login` | Log in |
+| POST | `/auth/login` | Log in with email or username |
 | POST | `/auth/logout` | Log out |
 | GET | `/auth/me` | Current user |
+| PATCH | `/profile` | Edit details; a new email needs the current password |
+| POST | `/profile/password` | Change password and log out other devices |
+| PUT, DELETE | `/profile/picture` | Set or remove the picture |
 | GET | `/products` | List: `search`, `category`, `status`, `sort`, `page`, `limit` |
 | POST | `/products` | Create, with optional opening stock |
+| POST | `/products/bulk` | Create up to 500 products, all or none |
 | GET | `/products/:id` | One product |
 | PATCH | `/products/:id` | Edit details, not quantity |
 | DELETE | `/products/:id` | Archive |
+| GET, POST | `/categories` | List with product counts, or add one |
+| DELETE | `/categories/:name` | Delete; its products move to Other |
 | POST | `/movements` | Record stock in or out |
 | GET | `/products/:id/movements` | Product history |
 | GET | `/dashboard/summary` | Dashboard numbers: `since` sets the start of today |
 | GET | `/dashboard/sales` | Earnings, profit and chart data: `days` (7, 30, 90), `timezone` |
-| POST | `/bills` | Sell a cart for cash and save the bill |
-| GET | `/bills` | Bill history |
+| POST | `/bills` | Sell a cart for cash or UPI and save the bill |
+| GET | `/bills` | Bill history: `search`, `from`, `before`, `minPaise`, `maxPaise`, `paymentMethod`, `page`, `limit` |
 | GET | `/bills/:id` | One bill |
+| POST | `/bills/:id/email` | Email a bill to a customer |
 | GET | `/health` | Server check |
 
 ## Testing
 
 `npm test` runs API tests against a temporary MongoDB replica set. The first run downloads MongoDB (about 600 MB), which can exceed the test timeout; run it again once the download finishes.
 
-Result on 25 December 2026: 29 of 29 tests passed.
+Result on 25 December 2026: 44 of 44 tests passed.
 
 ## Screenshots
 
@@ -114,9 +130,17 @@ Taken with the seeded demo data.
 |---|---|
 | ![Product details](docs/screenshots/product-details.png) | ![Oversell error](docs/screenshots/oversell-error.png) |
 
+| Discounts | Profile |
+|---|---|
+| ![Discounts](docs/screenshots/discounts.png) | ![Profile](docs/screenshots/profile.png) |
+
 | Billing | Saved bill |
 |---|---|
 | ![Billing](docs/screenshots/billing.png) | ![Bill](docs/screenshots/bill.png) |
+
+| Bill history |
+|---|
+| ![Bill history](docs/screenshots/bills.png) |
 
 | Mobile billing | Mobile bills |
 |---|---|
@@ -136,13 +160,16 @@ To be completed with 3 to 5 tasks: how Code0 helped, what I verified myself, and
 
 - One expiry date per product, so batches are not tracked separately.
 - Stock uses whole numbers only.
+- Deleting a category also moves its past sales to Other in the charts.
 - One user per shop, with no staff roles.
-- No password reset or email verification.
-- A copied login token works until it expires, even after logout.
+- No "forgot password" by email, and no email verification.
+- A copied login token works until it expires or the password is changed, even after logout.
 - Stock value uses the current cost price.
 - Bills saved before cost was recorded use the current cost price for profit.
 - Manual "Stock out" entries are not counted as sales.
-- Billing takes cash only, with no GST or discounts, and a saved bill cannot be cancelled or refunded.
+- WhatsApp opens with the bill filled in, and the shopkeeper presses send.
+- UPI is recorded, not checked: the shopkeeper confirms the money arrived.
+- Billing has no card payments, GST or whole-bill discounts, and a saved bill cannot be cancelled or refunded.
 - Expiry days change at midnight UTC (5:30 am in India).
 
 ## Future improvements

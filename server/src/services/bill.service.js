@@ -5,6 +5,7 @@ import { Product } from '../models/product.model.js';
 import { User } from '../models/user.model.js';
 import { ApiError } from '../utils/ApiError.js';
 import { expiryWindow } from '../utils/dates.js';
+import { escapeRegex } from '../utils/escapeRegex.js';
 
 async function refusal(ownerId, { productId, quantity }, today, session) {
   const product = await Product.findOne({ _id: productId, owner: ownerId, isArchived: false }).session(session);
@@ -16,7 +17,7 @@ async function refusal(ownerId, { productId, quantity }, today, session) {
   return new ApiError(409, 'INSUFFICIENT_STOCK', `Only ${product.quantity} ${product.unit} of ${product.name} in stock`);
 }
 
-export async function createBill(ownerId, { requestId, customerName, items, cashPaise, expectedTotalPaise }) {
+export async function createBill(ownerId, { requestId, items, paymentMethod = 'cash', cashPaise, expectedTotalPaise, ...customer }) {
   const saved = () => Bill.findOne({ owner: ownerId, requestId });
   const existing = await saved();
   if (existing) return existing;
@@ -50,14 +51,18 @@ export async function createBill(ownerId, { requestId, customerName, items, cash
         );
         if (!product) throw await refusal(ownerId, item, today, session);
 
+        // Rounded per unit, the same way as the billing page.
+        const pricePaise = Math.round((product.sellPaise * (100 - product.discountPercent)) / 100);
         lines.push({
           product: product._id,
           name: product.name,
           sku: product.sku,
           unit: product.unit,
           quantity: item.quantity,
-          pricePaise: product.sellPaise,
-          totalPaise: product.sellPaise * item.quantity,
+          pricePaise,
+          listPaise: product.sellPaise,
+          discountPercent: product.discountPercent,
+          totalPaise: pricePaise * item.quantity,
           costPaise: product.costPaise,
         });
         movements.push({
@@ -73,9 +78,10 @@ export async function createBill(ownerId, { requestId, customerName, items, cash
 
       const totalPaise = lines.reduce((sum, line) => sum + line.totalPaise, 0);
       if (totalPaise !== expectedTotalPaise) {
-        throw new ApiError(409, 'PRICE_CHANGED', 'A price has changed. Check the new total');
+        throw new ApiError(409, 'PRICE_CHANGED', 'A price or discount has changed. Check the new total');
       }
-      if (cashPaise < totalPaise) throw new ApiError(400, 'INSUFFICIENT_CASH', 'Cash received is less than the total');
+      const isCash = paymentMethod === 'cash';
+      if (isCash && cashPaise < totalPaise) throw new ApiError(400, 'INSUFFICIENT_CASH', 'Cash received is less than the total');
 
       await StockMovement.create(movements, { session, ordered: true });
       const [bill] = await Bill.create(
@@ -84,11 +90,12 @@ export async function createBill(ownerId, { requestId, customerName, items, cash
             owner: ownerId,
             number,
             requestId,
-            customerName,
+            ...customer,
             items: lines,
             totalPaise,
-            cashPaise,
-            changePaise: cashPaise - totalPaise,
+            paymentMethod,
+            cashPaise: isCash ? cashPaise : 0,
+            changePaise: isCash ? cashPaise - totalPaise : 0,
           },
         ],
         { session }
@@ -102,16 +109,47 @@ export async function createBill(ownerId, { requestId, customerName, items, cash
   }
 }
 
-export async function listBills(ownerId, { page, limit }) {
-  const filter = { owner: ownerId };
-  const [data, total] = await Promise.all([
+// Matches part of the customer's name, phone or email, or the whole bill number ("12" or "#12").
+function searchFilter(search) {
+  if (/^#\d+$/.test(search)) return { number: Number(search.slice(1)) };
+  const text = new RegExp(escapeRegex(search), 'i');
+  const matches = [{ customerName: text }, { customerEmail: text }];
+  if (/^\d+$/.test(search)) matches.push({ number: Number(search) });
+  // Phones are saved without spaces. One or two digits would match almost every phone.
+  const phone = search.replace(/[\s()-]/g, '');
+  if (/^\+?\d{3,}$/.test(phone)) matches.push({ customerPhone: new RegExp(escapeRegex(phone)) });
+  return { $or: matches };
+}
+
+export async function listBills(ownerId, { search, from, before, minPaise, maxPaise, paymentMethod, page, limit }) {
+  // aggregate() does not cast strings to ObjectId the way find() does.
+  const filter = { owner: new mongoose.Types.ObjectId(ownerId) };
+  if (search) Object.assign(filter, searchFilter(search));
+  if (paymentMethod) filter.paymentMethod = paymentMethod;
+  if (from || before) {
+    filter.createdAt = { ...(from && { $gte: new Date(from) }), ...(before && { $lt: new Date(before) }) };
+  }
+  if (minPaise !== undefined || maxPaise !== undefined) {
+    filter.totalPaise = {
+      ...(minPaise !== undefined && { $gte: minPaise }),
+      ...(maxPaise !== undefined && { $lte: maxPaise }),
+    };
+  }
+  const [data, methods] = await Promise.all([
     Bill.find(filter)
       .sort({ number: -1 })
       .skip((page - 1) * limit)
       .limit(limit),
-    Bill.countDocuments(filter),
+    Bill.aggregate([
+      { $match: filter },
+      { $group: { _id: '$paymentMethod', bills: { $sum: 1 }, paise: { $sum: '$totalPaise' } } },
+    ]),
   ]);
-  return { data, meta: { page, limit, total } };
+  // Totals of every matching bill, not only this page.
+  const paise = (method) => methods.find((m) => m._id === method)?.paise ?? 0;
+  const summary = { cashPaise: paise('cash'), upiPaise: paise('upi'), totalPaise: paise('cash') + paise('upi') };
+  const total = methods.reduce((sum, m) => sum + m.bills, 0);
+  return { data, meta: { page, limit, total }, summary };
 }
 
 export async function getBill(ownerId, id) {

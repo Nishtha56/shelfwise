@@ -5,9 +5,13 @@ import BillDetails from './features/billing/BillDetails.jsx';
 import BillingPage from './features/billing/BillingPage.jsx';
 import BillList from './features/billing/BillList.jsx';
 import Dashboard from './features/dashboard/Dashboard.jsx';
+import DiscountsPage from './features/products/DiscountsPage.jsx';
 import ProductDetails from './features/products/ProductDetails.jsx';
 import ProductFormPage from './features/products/ProductFormPage.jsx';
+import ProductImportPage from './features/products/ProductImportPage.jsx';
 import ProductList from './features/products/ProductList.jsx';
+import ProfilePage from './features/profile/ProfilePage.jsx';
+import SettingsPage from './features/settings/SettingsPage.jsx';
 
 const NotFound = () => (
   <main className="p-6">
@@ -28,7 +32,11 @@ export default function App() {
         <Route path="/billing" element={<BillingPage />} />
         <Route path="/bills" element={<BillList />} />
         <Route path="/bills/:id" element={<BillDetails />} />
+        <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/settings" element={<SettingsPage />} />
         <Route path="/products" element={<ProductList />} />
+        <Route path="/discounts" element={<DiscountsPage />} />
+        <Route path="/products/import" element={<ProductImportPage />} />
         <Route path="/products/new" element={<ProductFormPage />} />
         <Route path="/products/:id" element={<ProductDetails />} />
         <Route path="/products/:id/edit" element={<ProductFormPage />} />

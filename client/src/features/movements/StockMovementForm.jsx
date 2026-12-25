@@ -14,9 +14,7 @@ const REASONS = {
 
 const schema = z.object({
   reason: z.string().min(1),
-  quantity: z
-    .string()
-    .regex(/^[1-9]\d{0,4}$/, 'Enter a whole number of 1 or more'),
+  quantity: z.string().regex(/^[1-9]\d{0,4}$/, 'Enter a whole number of 1 or more'),
   note: z.string().trim().max(200, 'Keep the note under 200 characters'),
 });
 
@@ -43,8 +41,8 @@ export default function StockMovementForm({ productId, type }) {
     // Refresh after a failure too: a 409 means the stock shown may be out of date.
     await Promise.all(
       [['product', productId], ['movements', productId], ['products'], ['dashboard']].map((queryKey) =>
-        queryClient.invalidateQueries({ queryKey })
-      )
+        queryClient.invalidateQueries({ queryKey }),
+      ),
     );
   };
 

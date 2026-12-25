@@ -16,6 +16,8 @@ export function createApp() {
   if (env.NODE_ENV === 'production') app.set('trust proxy', 1);
 
   app.use(helmet());
+  // Pictures and product files need more room than any other request.
+  app.use(['/api/profile/picture', '/api/products/bulk'], express.json({ limit: '300kb' }));
   app.use(express.json({ limit: '10kb' }));
   app.use(cookieParser());
 
