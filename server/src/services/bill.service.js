@@ -125,7 +125,6 @@ export async function listBills(ownerId, { search, from, before, minPaise, maxPa
   // aggregate() does not cast strings to ObjectId the way find() does.
   const filter = { owner: new mongoose.Types.ObjectId(ownerId) };
   if (search) Object.assign(filter, searchFilter(search));
-  if (paymentMethod) filter.paymentMethod = paymentMethod;
   if (from || before) {
     filter.createdAt = { ...(from && { $gte: new Date(from) }), ...(before && { $lt: new Date(before) }) };
   }
@@ -136,7 +135,7 @@ export async function listBills(ownerId, { search, from, before, minPaise, maxPa
     };
   }
   const [data, methods] = await Promise.all([
-    Bill.find(filter)
+    Bill.find({ ...filter, ...(paymentMethod && { paymentMethod }) })
       .sort({ number: -1 })
       .skip((page - 1) * limit)
       .limit(limit),
@@ -145,10 +144,13 @@ export async function listBills(ownerId, { search, from, before, minPaise, maxPa
       { $group: { _id: '$paymentMethod', bills: { $sum: 1 }, paise: { $sum: '$totalPaise' } } },
     ]),
   ]);
-  // Totals of every matching bill, not only this page.
-  const paise = (method) => methods.find((m) => m._id === method)?.paise ?? 0;
-  const summary = { cashPaise: paise('cash'), upiPaise: paise('upi'), totalPaise: paise('cash') + paise('upi') };
-  const total = methods.reduce((sum, m) => sum + m.bills, 0);
+  // Totals of every matching bill, not only this page. Both payment methods are always
+  // counted, so the cards keep their numbers when one of them is chosen.
+  const of = (method) => methods.find((m) => m._id === method) ?? { paise: 0, bills: 0 };
+  const [cash, upi] = [of('cash'), of('upi')];
+  const bills = cash.bills + upi.bills;
+  const summary = { bills, totalPaise: cash.paise + upi.paise, cashPaise: cash.paise, upiPaise: upi.paise };
+  const total = paymentMethod ? of(paymentMethod).bills : bills;
   return { data, meta: { page, limit, total }, summary };
 }
 

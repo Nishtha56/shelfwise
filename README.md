@@ -12,7 +12,7 @@ A stock and expiry tracker that helps small shops see what is running out, what 
 - Protection against selling more than is in stock
 - Billing with a cart, cash or UPI payment, change calculation and printable saved bills that show the shop’s GST number
 - Profile with picture, username, phone, GST number and password change
-- Bill history with search by customer name, phone, email or bill number, and filters for date, price range and payment method, and cash and UPI totals for the bills shown
+- Bill history with search by customer name, phone, email or bill number, and filters for date, price range and payment method, and cash and UPI totals for the bills shown. Click a total to see only those bills
 - Discount percent per product, applied in billing and shown on the bill
 - Optional customer name, phone and email on each bill
 - Send a bill on WhatsApp or by email

@@ -101,7 +101,7 @@ export default function BillingPage() {
         {products.data?.data.length === 0 && (
           <EmptyState>
             No products found.{' '}
-            <Link className="underline" to="/products/new">
+            <Link className="underline" to="/products?new=1">
               Add a product
             </Link>
           </EmptyState>

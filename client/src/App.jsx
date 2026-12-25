@@ -1,4 +1,4 @@
-import { Link, Route, Routes } from 'react-router';
+import { Link, Navigate, Route, Routes } from 'react-router';
 import AuthPage from './features/auth/AuthPage.jsx';
 import Layout from './features/auth/Layout.jsx';
 import BillDetails from './features/billing/BillDetails.jsx';
@@ -37,7 +37,7 @@ export default function App() {
         <Route path="/products" element={<ProductList />} />
         <Route path="/discounts" element={<DiscountsPage />} />
         <Route path="/products/import" element={<ProductImportPage />} />
-        <Route path="/products/new" element={<ProductFormPage />} />
+        <Route path="/products/new" element={<Navigate to="/products?new=1" replace />} />
         <Route path="/products/:id" element={<ProductDetails />} />
         <Route path="/products/:id/edit" element={<ProductFormPage />} />
       </Route>

@@ -526,9 +526,11 @@ describe('bills', () => {
     expect(await numbers({})).toEqual([3, 2, 1]);
     expect(await numbers({ paymentMethod: 'upi' })).toEqual([2]);
     const summary = async (query) => (await agent.get('/api/bills').query(query).expect(200)).body.summary;
-    // Counts every matching bill, whatever the page.
-    expect(await summary({ limit: 1, page: 2 })).toEqual({ totalPaise: 30_000, cashPaise: 20_000, upiPaise: 10_000 });
-    expect(await summary({ minPaise: 15_000 })).toEqual({ totalPaise: 15_000, cashPaise: 15_000, upiPaise: 0 });
+    // Counts every matching bill, whatever the page or payment method.
+    const all = { bills: 3, totalPaise: 30_000, cashPaise: 20_000, upiPaise: 10_000 };
+    expect(await summary({ paymentMethod: 'upi' })).toEqual(all);
+    expect(await summary({ limit: 1, page: 2 })).toEqual(all);
+    expect(await summary({ minPaise: 15_000 })).toEqual({ bills: 1, totalPaise: 15_000, cashPaise: 15_000, upiPaise: 0 });
     expect(await numbers({ from: second })).toEqual([3, 2]);
     expect(await numbers({ from: first, before: third })).toEqual([2, 1]);
     expect(await numbers({ minPaise: 10_000 })).toEqual([3, 2]);

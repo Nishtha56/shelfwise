@@ -106,9 +106,8 @@ export default function DiscountsPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader icon={BadgePercent} title="Discounts" note="Set a percentage off. New bills use it straight away." />
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-56 flex-1">
+      <PageHeader icon={BadgePercent} title="Discounts" note="Set a percentage off. New bills use it straight away.">
+        <div className="w-full sm:w-72 2xl:w-96">
           <SearchInput label="Search name or SKU" value={text} onChange={setText} />
         </div>
         <div role="group" aria-label="Show" className="flex gap-1 rounded-full bg-slate-200/70 p-1">
@@ -127,7 +126,7 @@ export default function DiscountsPage() {
             </button>
           ))}
         </div>
-      </div>
+      </PageHeader>
 
       {products.isPending && <Loading />}
       {products.isError && !products.data && <ErrorState error={products.error} onRetry={products.refetch} />}

@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Boxes, CalendarX2, ChevronRight, Package, Plus, TrendingDown, Upload } from 'lucide-react';
+import { Boxes, CalendarX2, ChevronRight, CircleCheck, Package, Plus, TrendingDown, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useOutletContext, useSearchParams } from 'react-router';
 import { getSummary, listProducts } from '../../api/products.js';
@@ -16,6 +16,7 @@ import {
 } from '../../components/ui.jsx';
 import { CategoryIcon } from '../../utils/categories.jsx';
 import { categoryLabel, daysUntil, discountedPrice, formatLongDate, formatMoney } from '../../utils/format.js';
+import AddProductPanel from './AddProductPanel.jsx';
 
 function StockBadge({ product: p }) {
   const [label, style, dot] =
@@ -128,7 +129,15 @@ export default function ProductList() {
     timer.current = setTimeout(() => setParam('search', value), 300);
   };
 
-  const query = Object.fromEntries(params);
+  // The add panel is in the URL too, so other pages can link straight to it.
+  const { new: adding, ...query } = Object.fromEntries(params);
+  const [added, setAdded] = useState(null);
+  const withAdding = (value) => {
+    const next = new URLSearchParams(window.location.search);
+    if (value) next.set('new', '1');
+    else next.delete('new');
+    return next;
+  };
   const products = useQuery({
     queryKey: ['products', query],
     queryFn: () => listProducts(query),
@@ -161,11 +170,24 @@ export default function ProductList() {
           <Upload aria-hidden="true" className="size-4" />
           Bulk upload
         </Link>
-        <Link className="btn" to="/products/new">
+        <Link className="btn" to={`/products?${withAdding(true)}`}>
           <Plus aria-hidden="true" className="size-5" />
           Add product
         </Link>
       </PageHeader>
+      {adding && <AddProductPanel onSaved={setAdded} onClose={() => setParams(withAdding(false), { replace: true })} />}
+      {added && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center gap-3 rounded-2xl bg-linear-to-r from-emerald-800 to-teal-700 p-4 text-white shadow-md"
+        >
+          <CircleCheck aria-hidden="true" className="size-6" />
+          <p className="mr-auto font-semibold">{added.name} added</p>
+          <Link className="btn-plain border-transparent text-slate-900" to={`/products/${added._id}`}>
+            Open {added.name}
+          </Link>
+        </div>
+      )}
 
       {summary && (
         <KpiCards

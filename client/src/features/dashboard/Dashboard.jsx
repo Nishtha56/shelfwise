@@ -194,7 +194,7 @@ export default function Dashboard() {
     return (
       <EmptyState>
         <p className="mb-3">Your shop has no products yet.</p>
-        <Link className="btn" to="/products/new">
+        <Link className="btn" to="/products?new=1">
           Add your first product
         </Link>
       </EmptyState>

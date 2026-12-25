@@ -1,4 +1,16 @@
-import { BadgePercent, ChevronRight, LayoutDashboard, LogOut, Package, ReceiptText, Settings, ShoppingCart } from 'lucide-react';
+import {
+  BadgePercent,
+  ChevronRight,
+  LayoutDashboard,
+  LogOut,
+  Package,
+  PanelLeftClose,
+  PanelLeftOpen,
+  ReceiptText,
+  Settings,
+  ShoppingCart,
+} from 'lucide-react';
+import { useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { Avatar } from '../../components/Avatar.jsx';
 import { CartContext, useCartState } from '../billing/cart.js';
@@ -11,7 +23,7 @@ const LINKS = [
   ['/bills', 'Bills', ReceiptText],
 ];
 
-const Brand = () => (
+const Brand = ({ small = false }) => (
   <Link to="/" className="flex items-center gap-2.5 text-lg font-bold tracking-tight">
     <span
       aria-hidden="true"
@@ -19,7 +31,7 @@ const Brand = () => (
     >
       S
     </span>
-    ShelfWise
+    <span className={small ? 'sr-only' : ''}>ShelfWise</span>
   </Link>
 );
 
@@ -34,51 +46,105 @@ export default function Shell({ user, onSignOut }) {
   const cart = useCartState(user.id);
   const { pathname } = useLocation();
   const count = cart.lines.length;
+  // Remembered in this browser. Only the wide-screen sidebar can be made small.
+  const [small, setSmall] = useState(() => localStorage.getItem('sidebar') === 'small');
+  const toggle = () => {
+    localStorage.setItem('sidebar', small ? 'full' : 'small');
+    setSmall(!small);
+    setTip(null);
+  };
+  // The small sidebar shows only icons, so the name pops out beside the one in use.
+  const [tip, setTip] = useState(null);
+  const showTip = (label) => {
+    if (!small) return {};
+    const show = (e) => {
+      const { top, height } = e.currentTarget.getBoundingClientRect();
+      setTip({ label, top: top + height / 2 });
+    };
+    const hide = () => setTip(null);
+    return { onMouseEnter: show, onFocus: show, onMouseLeave: hide, onBlur: hide, onClick: hide };
+  };
+  const toggleLabel = small ? 'Expand menu' : 'Collapse menu';
+  const ToggleIcon = small ? PanelLeftOpen : PanelLeftClose;
 
   return (
     <CartContext.Provider value={cart}>
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-60 flex-col overflow-hidden bg-linear-to-b from-emerald-950 via-emerald-900 to-teal-800 p-4 text-white lg:flex print:hidden">
+      <aside
+        className={`fixed inset-y-0 left-0 z-20 hidden flex-col overflow-hidden bg-linear-to-b from-emerald-950 via-emerald-900 to-teal-800 p-4 text-white transition-[width] duration-200 motion-reduce:transition-none lg:flex print:hidden ${small ? 'w-20' : 'w-60'}`}
+      >
         <div aria-hidden="true" className="absolute -right-16 -bottom-10 size-56 rounded-full bg-cyan-400/20 blur-3xl" />
-        <div className="px-2 py-3">
-          <Brand />
+        <div className={`flex items-center py-3 ${small ? 'justify-center' : 'pl-2'}`}>
+          <Brand small={small} />
         </div>
-        <nav aria-label="Main" className="mt-6 grid gap-1.5">
+        <nav
+          aria-label="Main"
+          className="-mx-1 mt-3 grid min-h-0 content-start gap-1.5 overflow-y-auto p-1 [scrollbar-width:none]"
+        >
           {SIDE_LINKS.map(([to, label, Icon]) => (
             <NavLink
               key={to}
               to={to}
               end={to === '/'}
-              className="flex items-center gap-3 rounded-xl px-3 py-2.5 font-medium text-emerald-50 transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white aria-[current=page]:bg-white aria-[current=page]:text-emerald-900 aria-[current=page]:shadow-lg"
+              {...showTip(label)}
+              className="group relative flex items-center gap-3 rounded-xl px-3.5 py-2.5 font-medium whitespace-nowrap text-emerald-50 transition hover:bg-white/20 hover:text-white focus-visible:outline-2 focus-visible:outline-white aria-[current=page]:bg-white aria-[current=page]:text-emerald-900 aria-[current=page]:shadow-lg"
             >
-              <Icon aria-hidden="true" className="size-5" />
-              {label}
-              {to === '/billing' && <CartCount count={count} className="ml-auto" />}
+              <Icon
+                aria-hidden="true"
+                className="size-5 shrink-0 transition-transform duration-200 group-hover:scale-130 motion-reduce:transition-none"
+              />
+              <span className={small ? 'sr-only' : ''}>{label}</span>
+              {to === '/billing' && <CartCount count={count} className={small ? 'absolute top-0 right-0' : 'ml-auto'} />}
             </NavLink>
           ))}
         </nav>
-        <div className="relative mt-auto rounded-2xl border border-white/15 bg-white/10 p-3">
+        <button
+          type="button"
+          aria-expanded={!small}
+          {...showTip(toggleLabel)}
+          onClick={toggle}
+          className="group relative mt-auto mb-2 flex shrink-0 cursor-pointer items-center gap-3 rounded-xl px-3.5 py-2.5 font-medium whitespace-nowrap text-emerald-50 transition hover:bg-white/20 hover:text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-white"
+        >
+          <ToggleIcon
+            aria-hidden="true"
+            className="size-5 shrink-0 transition-transform duration-200 group-hover:scale-130 motion-reduce:transition-none"
+          />
+          <span className={small ? 'sr-only' : ''}>{toggleLabel}</span>
+        </button>
+        <div className={`relative shrink-0 rounded-2xl border border-white/15 bg-white/10 ${small ? 'p-0.5' : 'p-2.5'}`}>
           <NavLink
             to="/profile"
+            {...showTip('Profile')}
             aria-label={`Profile of ${user.name}, ${user.shopName}`}
-            className="-m-1 flex items-center gap-3 rounded-xl p-1 transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white aria-[current=page]:bg-white/15"
+            className="flex items-center gap-3 rounded-xl p-0.5 transition hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-white aria-[current=page]:bg-white/15"
           >
             <Avatar user={user} />
-            <span className="min-w-0">
+            <span className={small ? 'hidden' : 'min-w-0'}>
               <span className="block truncate font-semibold">{user.shopName}</span>
               <span className="block truncate text-sm text-emerald-100">{user.name}</span>
             </span>
-            <ChevronRight aria-hidden="true" className="ml-auto size-4 shrink-0" />
+            <ChevronRight aria-hidden="true" className={`ml-auto size-4 shrink-0 ${small ? 'hidden' : ''}`} />
           </NavLink>
           <button
             type="button"
+            {...showTip('Log out')}
             onClick={onSignOut}
-            className="mt-3 flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-white/10 py-2 text-sm font-medium transition hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-white"
+            className="mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-lg bg-white/10 py-2 text-sm font-medium transition hover:bg-white/20 focus-visible:outline-2 focus-visible:outline-white"
           >
-            <LogOut aria-hidden="true" className="size-4" />
-            Log out
+            <LogOut aria-hidden="true" className="size-4 shrink-0" />
+            <span className={small ? 'sr-only' : 'whitespace-nowrap'}>Log out</span>
           </button>
         </div>
       </aside>
+      {tip && (
+        <div
+          aria-hidden="true"
+          style={{ top: tip.top }}
+          className="tip pointer-events-none fixed left-[5.5rem] z-30 hidden -translate-y-1/2 rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-semibold whitespace-nowrap text-white shadow-lg lg:block print:hidden"
+        >
+          <span className="absolute top-1/2 -left-1 size-2.5 -translate-y-1/2 rotate-45 bg-slate-900" />
+          {tip.label}
+        </div>
+      )}
 
       <header className="sticky top-0 z-20 flex items-center gap-3 bg-linear-to-r from-emerald-950 via-emerald-900 to-teal-800 px-4 py-3 text-white shadow-md lg:hidden print:hidden">
         <Brand />
@@ -99,7 +165,9 @@ export default function Shell({ user, onSignOut }) {
         </button>
       </header>
 
-      <main className="pb-24 lg:pb-0 lg:pl-60 print:p-0">
+      <main
+        className={`pb-24 transition-[padding] duration-200 motion-reduce:transition-none lg:pb-0 print:p-0 ${small ? 'lg:pl-20' : 'lg:pl-60'}`}
+      >
         <div key={pathname} className="page-enter p-4 sm:p-6">
           <Outlet context={{ user }} />
         </div>

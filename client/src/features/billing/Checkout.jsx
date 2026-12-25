@@ -80,7 +80,7 @@ export default function Checkout() {
     <aside
       id="cart"
       aria-label="Cart"
-      className="card mb-16 scroll-mt-20 space-y-3 overflow-hidden py-0 shadow-lg lg:sticky lg:top-6 lg:mb-0 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto"
+      className="card mb-16 scroll-mt-20 space-y-3 overflow-hidden py-0 shadow-lg lg:sticky lg:top-6 lg:z-10 lg:mb-0 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto"
     >
       <div className="sticky top-0 z-10 -mx-4 flex items-center justify-between bg-linear-to-r from-emerald-900 to-teal-700 px-4 py-3 text-white">
         <h2 className="flex items-center gap-2 text-lg font-bold">

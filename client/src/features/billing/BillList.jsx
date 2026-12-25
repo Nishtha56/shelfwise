@@ -129,13 +129,16 @@ export default function BillList() {
   const query = toQuery(values);
   const bills = useQuery({ queryKey: ['bills', query], queryFn: () => listBills(query), placeholderData: keepPreviousData });
 
-  const setParam = (key, value) => {
+  const withParam = (key, value) => {
     const next = new URLSearchParams(window.location.search);
     if (value) next.set(key, value);
     else next.delete(key);
     if (key !== 'page') next.delete('page');
-    setParams(next, { replace: key !== 'page' });
+    return next;
   };
+  const setParam = (key, value) => setParams(withParam(key, value), { replace: key !== 'page' });
+  // Keeps the search and other filters, and changes only the payment method.
+  const show = (method) => `/bills?${withParam('method', method)}`;
   const filtered = Object.keys(query).length > 1;
   const active = Object.entries(values).filter(([key, value]) => !['search', 'page'].includes(key) && value).length;
   const summary = bills.data?.summary;
@@ -156,10 +159,24 @@ export default function BillList() {
       {summary && (
         <KpiCards
           cards={[
-            ['Total sales', formatMoney(summary.totalPaise), 'from-emerald-700 to-teal-800', IndianRupee],
-            ['Bills', total, 'from-sky-700 to-indigo-800', ReceiptText],
-            ['Cash', formatMoney(summary.cashPaise), 'from-teal-700 to-cyan-800', Banknote],
-            ['UPI', formatMoney(summary.upiPaise), 'from-indigo-700 to-violet-800', Smartphone],
+            ['Total sales', formatMoney(summary.totalPaise), 'from-emerald-700 to-teal-800', IndianRupee, show('')],
+            ['Bills', summary.bills, 'from-sky-700 to-indigo-800', ReceiptText, show('')],
+            [
+              'Cash',
+              formatMoney(summary.cashPaise),
+              'from-teal-700 to-cyan-800',
+              Banknote,
+              show('cash'),
+              values.method === 'cash',
+            ],
+            [
+              'UPI',
+              formatMoney(summary.upiPaise),
+              'from-indigo-700 to-violet-800',
+              Smartphone,
+              show('upi'),
+              values.method === 'upi',
+            ],
           ]}
         />
       )}

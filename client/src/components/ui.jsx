@@ -38,15 +38,16 @@ export const Loading = () => (
   </div>
 );
 
+// Stays at the top while the page scrolls. On phones the app bar already does, so this scrolls away there.
 export const PageHeader = ({ icon: Icon, title, note, children }) => (
-  <header className="flex flex-wrap items-center gap-3">
+  <header className="flex flex-wrap items-center gap-3 lg:sticky lg:top-0 lg:z-10 lg:-mx-6 lg:-mt-6 lg:bg-slate-50/85 lg:px-6 lg:pt-6 lg:pb-4 lg:backdrop-blur-md print:static">
     <span
       aria-hidden="true"
       className="grid size-12 place-items-center rounded-2xl bg-linear-to-br from-emerald-600 to-teal-700 text-white shadow-md shadow-emerald-900/20"
     >
       <Icon className="size-6" />
     </span>
-    <div className="mr-auto">
+    <div className="mr-auto min-w-0 flex-1 basis-32">
       <h1 className="title">{title}</h1>
       <p className="text-sm text-slate-600">{note}</p>
     </div>
@@ -54,16 +55,16 @@ export const PageHeader = ({ icon: Icon, title, note, children }) => (
   </header>
 );
 
-// Each card is [label, value, colours, icon, link]. Cards without a link only show a number.
+// Each card is [label, value, colours, icon, link, selected]. Cards without a link only show a number.
 export const KpiCards = ({ cards }) => (
   <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-    {cards.map(([label, value, colors, Icon, to]) => {
+    {cards.map(([label, value, colors, Icon, to, selected]) => {
       const Card = to ? Link : 'div';
       return (
         <Card
           key={label}
-          {...(to && { to })}
-          className={`group relative overflow-hidden rounded-2xl bg-linear-to-br p-4 text-white shadow-md ${to ? 'transition hover:-translate-y-0.5 hover:shadow-lg' : ''} ${colors}`}
+          {...(to && { to, 'aria-current': selected || undefined })}
+          className={`group relative overflow-hidden rounded-2xl bg-linear-to-br p-4 text-white shadow-md ${to ? 'transition hover:-translate-y-0.5 hover:shadow-lg' : ''} ${selected ? 'ring-3 ring-amber-400 ring-offset-2' : ''} ${colors}`}
         >
           <Icon
             aria-hidden="true"
