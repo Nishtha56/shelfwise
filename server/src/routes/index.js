@@ -1,0 +1,61 @@
+import { Router } from 'express';
+import { rateLimit } from 'express-rate-limit';
+import * as auth from '../controllers/auth.controller.js';
+import * as bill from '../controllers/bill.controller.js';
+import * as product from '../controllers/product.controller.js';
+import * as stock from '../controllers/stock.controller.js';
+import { requireAuth } from '../middleware/requireAuth.js';
+import { validate } from '../middleware/validate.js';
+import { loginSchema, registerSchema } from '../schemas/auth.schema.js';
+import { createBillSchema, listBillsSchema, salesSchema, summarySchema } from '../schemas/bill.schema.js';
+import { createMovementSchema } from '../schemas/movement.schema.js';
+import {
+  createProductSchema,
+  historySchema,
+  listProductsSchema,
+  updateProductSchema,
+} from '../schemas/product.schema.js';
+import { ApiError } from '../utils/ApiError.js';
+
+export function apiRouter() {
+  const router = Router();
+  // Created per app, so each test app starts with a fresh count.
+  const tooMany = (req, res, next) => next(new ApiError(429, 'TOO_MANY_ATTEMPTS', 'Too many attempts. Try again later'));
+  const loginLimit = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: 10,
+    skipSuccessfulRequests: true,
+    handler: tooMany,
+  });
+  // Every registration counts: each one costs a password hash and a database record.
+  const registerLimit = rateLimit({ windowMs: 60 * 60 * 1000, limit: 10, handler: tooMany });
+
+  router.get('/health', (req, res) => res.json({ data: { status: 'ok' } }));
+
+  router.post('/auth/register', registerLimit, validate({ body: registerSchema }), auth.register);
+  router.post('/auth/login', loginLimit, validate({ body: loginSchema }), auth.login);
+  router.post('/auth/logout', auth.logout);
+  router.get('/auth/me', requireAuth, auth.me);
+
+  // A malformed id is treated like a missing record. Runs after requireAuth, so logged-out requests get 401.
+  const idFor = (name) => (req, res, next) =>
+    /^[0-9a-f]{24}$/i.test(req.params.id) ? next() : next(new ApiError(404, 'NOT_FOUND', `${name} not found`));
+  const checkId = idFor('Product');
+
+  router.get('/products', requireAuth, validate({ query: listProductsSchema }), product.list);
+  router.post('/products', requireAuth, validate({ body: createProductSchema }), product.create);
+  router.get('/products/:id', requireAuth, checkId, product.get);
+  router.patch('/products/:id', requireAuth, checkId, validate({ body: updateProductSchema }), product.update);
+  router.delete('/products/:id', requireAuth, checkId, product.archive);
+  router.get('/products/:id/movements', requireAuth, checkId, validate({ query: historySchema }), product.movements);
+
+  router.post('/movements', requireAuth, validate({ body: createMovementSchema }), stock.createMovement);
+  router.get('/dashboard/summary', requireAuth, validate({ query: summarySchema }), stock.summary);
+  router.get('/dashboard/sales', requireAuth, validate({ query: salesSchema }), stock.sales);
+
+  router.post('/bills', requireAuth, validate({ body: createBillSchema }), bill.create);
+  router.get('/bills', requireAuth, validate({ query: listBillsSchema }), bill.list);
+  router.get('/bills/:id', requireAuth, idFor('Bill'), bill.get);
+
+  return router;
+}
