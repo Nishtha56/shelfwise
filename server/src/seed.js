@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import { connectDb } from './config/db.js';
 import { env } from './config/env.js';
 import { Bill } from './models/bill.model.js';
+import { Draft } from './models/draft.model.js';
 import { StockMovement } from './models/movement.model.js';
 import { Product } from './models/product.model.js';
 import { User } from './models/user.model.js';
@@ -41,6 +42,7 @@ if (old) {
     Product.deleteMany({ owner: old._id }),
     StockMovement.deleteMany({ owner: old._id }),
     Bill.deleteMany({ owner: old._id }),
+    Draft.deleteMany({ owner: old._id }),
     old.deleteOne(),
   ]);
 }

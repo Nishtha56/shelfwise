@@ -10,6 +10,10 @@
 }
 
 @layer base {
+  /* Every word on screen starts with a capital. Only the display changes, not the saved text.
+     Use normal-case for text that must stay exact, such as emails, usernames and file names. */
+  body, button, select, ::placeholder { text-transform: capitalize; }
+  [type="email"]::placeholder { text-transform: none; }
   /* Keeps a focused field from hiding under the fixed page header. */
   html { @apply lg:scroll-pt-28; }
   /* Soft colour in two corners, kept still while the page scrolls. */

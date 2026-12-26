@@ -24,22 +24,59 @@ const toLine = (p, quantity) => ({
   quantity: Math.min(Math.max(1, quantity), p.quantity),
 });
 
+export const cartTotal = (lines) => lines.reduce((sum, l) => sum + l.pricePaise * l.quantity, 0);
+
+// Cart lines for a draft at today's prices and stock, with a note for everything that had to change.
+export function openDraft(draft) {
+  const lines = [];
+  const notes = [];
+  for (const { product: p, quantity } of draft.items) {
+    if (!p || p.isArchived) notes.push(`${p?.name ?? 'A product'} is no longer sold, so it was left out`);
+    else if (isExpired(p)) notes.push(`${p.name} has expired, so it was left out`);
+    else if (p.quantity <= 0) notes.push(`${p.name} is out of stock, so it was left out`);
+    else {
+      if (p.quantity < quantity) notes.push(`Only ${p.quantity} ${p.unit} of ${p.name} left`);
+      lines.push(toLine(p, quantity));
+    }
+  }
+  return { lines, notes };
+}
+
+const NO_CUSTOMER = { customerName: '', customerPhone: '', customerEmail: '' };
+const EMPTY = { lines: [], customer: NO_CUSTOMER, draftId: null };
+
 // Kept per user in this tab, so a refresh does not empty the cart.
 export function useCartState(userId) {
   const key = `cart:${userId}`;
-  const [lines, setLines] = useState(() => {
+  const [cart, setCart] = useState(() => {
     try {
-      return JSON.parse(sessionStorage.getItem(key)) ?? [];
+      const saved = JSON.parse(sessionStorage.getItem(key));
+      // Carts saved before drafts existed are only a list of lines.
+      return Array.isArray(saved) ? { ...EMPTY, lines: saved } : (saved ?? EMPTY);
     } catch {
-      return [];
+      return EMPTY;
     }
   });
-  useEffect(() => sessionStorage.setItem(key, JSON.stringify(lines)), [key, lines]);
+  useEffect(() => sessionStorage.setItem(key, JSON.stringify(cart)), [key, cart]);
+
+  // An emptied cart lets go of its draft, so the next sale does not remove it.
+  const setLines = (change) =>
+    setCart((c) => {
+      const lines = change(c.lines);
+      return { ...c, lines, draftId: lines.length > 0 ? c.draftId : null };
+    });
 
   return {
-    lines,
-    totalPaise: lines.reduce((sum, l) => sum + l.pricePaise * l.quantity, 0),
-    savedPaise: savedOn(lines),
+    ...cart,
+    totalPaise: cartTotal(cart.lines),
+    savedPaise: savedOn(cart.lines),
+    setCustomer: (field, value) => setCart((c) => ({ ...c, customer: { ...c.customer, [field]: value } })),
+    load: (draft, lines) =>
+      setCart({
+        lines,
+        draftId: draft._id,
+        customer: Object.fromEntries(Object.keys(NO_CUSTOMER).map((field) => [field, draft[field] ?? ''])),
+      }),
     add: (product) =>
       setLines((all) =>
         all.some((l) => l.id === product._id)
@@ -58,6 +95,6 @@ export function useCartState(userId) {
           return p && p.quantity > 0 && !isExpired(p) ? [toLine(p, l.quantity)] : [];
         }),
       ),
-    clear: () => setLines([]),
+    clear: () => setCart(EMPTY),
   };
 }

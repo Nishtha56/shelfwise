@@ -82,7 +82,7 @@ function Banner({ user, onUser }) {
         <div className="mr-auto min-w-0">
           <h1 className="title break-words">{user.name}</h1>
           <p className="break-words text-emerald-100">{user.shopName}</p>
-          {user.username && <p className="text-sm text-emerald-100">@{user.username}</p>}
+          {user.username && <p className="text-sm text-emerald-100 normal-case">@{user.username}</p>}
         </div>
         <div className="flex flex-wrap gap-2">
           <label className="btn-plain border-transparent text-slate-900 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-white">

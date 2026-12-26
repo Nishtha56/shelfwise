@@ -241,7 +241,7 @@ export default function ProductList() {
         <div className="card overflow-hidden p-0">
           <table className="w-full text-left">
             <thead>
-              <tr className="bg-linear-to-r from-emerald-50 to-teal-50 text-xs font-semibold tracking-wide text-emerald-950 uppercase">
+              <tr className="bg-linear-to-r from-emerald-50 to-teal-50 text-xs font-semibold tracking-wide text-emerald-950">
                 <th className="py-3.5 pr-3 pl-4 sm:pl-5">Product</th>
                 <th className="hidden pr-3 lg:table-cell">Category</th>
                 <th className="pr-3">Stock</th>

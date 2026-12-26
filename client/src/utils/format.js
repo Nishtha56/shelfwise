@@ -22,7 +22,7 @@ export const formatLongDate = (iso) =>
 // Whole days from today to an expiry date, negative once it has passed. Counted in UTC, like the server.
 export const daysUntil = (iso) =>
   Math.round((Date.parse(iso.slice(0, 10)) - Date.parse(new Date().toISOString().slice(0, 10))) / 86_400_000);
-export const formatDateTime = (iso) => new Date(iso).toLocaleString('en-IN');
+export const formatDateTime = (iso) => new Date(iso).toLocaleString('en-IN').replace(/[ap]m$/, (s) => s.toUpperCase());
 
 export function applyServerErrors(error, setError) {
   for (const { field, message } of error.details ?? []) {

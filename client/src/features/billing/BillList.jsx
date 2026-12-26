@@ -16,6 +16,7 @@ import {
 } from '../../components/ui.jsx';
 import { formatDateTime, formatMoney, toPaise } from '../../utils/format.js';
 import { isUpi } from './cart.js';
+import Drafts from './Drafts.jsx';
 
 const isAmount = (text) => /^\d{1,8}(\.\d{1,2})?$/.test(text);
 // A date being typed passes through years such as 0002, which are not used yet.
@@ -197,6 +198,8 @@ export default function BillList() {
           }}
         />
       )}
+      {/* Drafts have no payment or date of sale, so the filters leave them out. */}
+      {active === 0 && query.page === 1 && <Drafts search={values.search} />}
       {bills.isPending && <Loading />}
       {bills.isError && !bills.data && <ErrorState error={bills.error} onRetry={bills.refetch} />}
       {total === 0 && (
@@ -219,7 +222,9 @@ export default function BillList() {
                   </span>
                   <span className="min-w-0">
                     <span className="block truncate">
-                      {b.customerName || b.customerPhone || b.customerEmail || 'Walk-in customer'}
+                      {b.customerName ||
+                        b.customerPhone ||
+                        (b.customerEmail ? <span className="normal-case">{b.customerEmail}</span> : 'Walk-in customer')}
                     </span>
                     <span className="block text-sm text-slate-500">
                       {formatDateTime(b.createdAt)} · {b.items.length} {b.items.length === 1 ? 'product' : 'products'}

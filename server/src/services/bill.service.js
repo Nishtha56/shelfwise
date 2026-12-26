@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import { Bill } from '../models/bill.model.js';
+import { Draft } from '../models/draft.model.js';
 import { StockMovement } from '../models/movement.model.js';
 import { Product } from '../models/product.model.js';
 import { User } from '../models/user.model.js';
@@ -17,7 +18,10 @@ async function refusal(ownerId, { productId, quantity }, today, session) {
   return new ApiError(409, 'INSUFFICIENT_STOCK', `Only ${product.quantity} ${product.unit} of ${product.name} in stock`);
 }
 
-export async function createBill(ownerId, { requestId, items, paymentMethod = 'cash', cashPaise, expectedTotalPaise, ...customer }) {
+export async function createBill(
+  ownerId,
+  { requestId, items, draftId, paymentMethod = 'cash', cashPaise, expectedTotalPaise, ...customer }
+) {
   const saved = () => Bill.findOne({ owner: ownerId, requestId });
   const existing = await saved();
   if (existing) return existing;
@@ -83,6 +87,7 @@ export async function createBill(ownerId, { requestId, items, paymentMethod = 'c
       const isCash = paymentMethod === 'cash';
       if (isCash && cashPaise < totalPaise) throw new ApiError(400, 'INSUFFICIENT_CASH', 'Cash received is less than the total');
 
+      if (draftId) await Draft.deleteOne({ _id: draftId, owner: ownerId }, { session });
       await StockMovement.create(movements, { session, ordered: true });
       const [bill] = await Bill.create(
         [

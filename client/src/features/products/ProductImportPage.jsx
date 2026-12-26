@@ -117,9 +117,11 @@ export default function ProductImportPage() {
         className={`grid cursor-pointer justify-items-center gap-2 rounded-2xl border-2 border-dashed p-8 text-center transition focus-within:outline-2 focus-within:outline-emerald-700 ${dragging ? 'border-emerald-600 bg-emerald-100' : 'border-emerald-600/40 bg-white hover:bg-emerald-50'}`}
       >
         <FileUp aria-hidden="true" className="size-10 text-emerald-700" />
-        <span className="font-semibold">{file ? file.name : 'Choose a file, or drop it here'}</span>
+        <span className={`font-semibold ${file ? 'normal-case' : ''}`}>
+          {file ? file.name : 'Choose a file, or drop it here'}
+        </span>
         <span className="text-sm text-slate-600">
-          Excel (.xlsx) or CSV. Name, SKU, cost price and selling price are required.
+          Excel (<span className="normal-case">.xlsx</span>) or CSV. Name, SKU, cost price and selling price are required.
         </span>
         <input
           type="file"

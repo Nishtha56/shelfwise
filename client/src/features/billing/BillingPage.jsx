@@ -80,8 +80,11 @@ export default function BillingPage() {
   return (
     <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[1fr_21rem]">
       <section aria-label="Products" className="min-w-0 space-y-3">
-        <PageHeader icon={ShoppingCart} title="New bill" note="Tap products to add them to the cart" />
-        <SearchInput label="Search name or SKU" value={text} onChange={setText} />
+        <PageHeader icon={ShoppingCart} title="New bill" note="Tap products to add them to the cart">
+          <div className="w-full sm:w-72 2xl:w-96">
+            <SearchInput label="Search name or SKU" value={text} onChange={setText} />
+          </div>
+        </PageHeader>
         <div className="flex gap-2 overflow-x-auto pb-1">
           {['', ...user.categories].map((c) => (
             <button

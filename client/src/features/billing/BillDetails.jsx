@@ -40,7 +40,7 @@ export default function BillDetails() {
             {b.customerName && <p className="text-sm">Customer: {b.customerName}</p>}
             {(b.customerPhone || b.customerEmail) && (
               <p className="text-sm break-words text-slate-600">
-                {[b.customerPhone, b.customerEmail].filter(Boolean).join(' · ')}
+                <span className="normal-case">{[b.customerPhone, b.customerEmail].filter(Boolean).join(' · ')}</span>
               </p>
             )}
           </header>

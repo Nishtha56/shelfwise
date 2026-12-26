@@ -100,7 +100,11 @@ export default function SendBill({ bill, shop }) {
           </a>
         )}
         <p role="status" className="text-sm font-medium text-emerald-800">
-          {status.sentTo && `Bill sent to ${status.sentTo}`}
+          {status.sentTo && (
+            <>
+              Bill sent to <span className="normal-case">{status.sentTo}</span>
+            </>
+          )}
         </p>
       </form>
     </section>

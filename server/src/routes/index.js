@@ -3,6 +3,7 @@ import { rateLimit } from 'express-rate-limit';
 import * as auth from '../controllers/auth.controller.js';
 import * as bill from '../controllers/bill.controller.js';
 import * as category from '../controllers/category.controller.js';
+import * as draft from '../controllers/draft.controller.js';
 import * as product from '../controllers/product.controller.js';
 import * as profile from '../controllers/profile.controller.js';
 import * as stock from '../controllers/stock.controller.js';
@@ -11,6 +12,7 @@ import { validate } from '../middleware/validate.js';
 import { loginSchema, registerSchema } from '../schemas/auth.schema.js';
 import { createBillSchema, emailBillSchema, listBillsSchema, salesSchema, summarySchema } from '../schemas/bill.schema.js';
 import { createCategorySchema } from '../schemas/category.schema.js';
+import { saveDraftSchema } from '../schemas/draft.schema.js';
 import { createMovementSchema } from '../schemas/movement.schema.js';
 import {
   bulkProductsSchema,
@@ -77,6 +79,10 @@ export function apiRouter() {
   router.get('/bills', requireAuth, validate({ query: listBillsSchema }), bill.list);
   router.get('/bills/:id', requireAuth, idFor('Bill'), bill.get);
   router.post('/bills/:id/email', requireAuth, emailLimit, idFor('Bill'), validate({ body: emailBillSchema }), bill.email);
+
+  router.get('/drafts', requireAuth, draft.list);
+  router.post('/drafts', requireAuth, validate({ body: saveDraftSchema }), draft.save);
+  router.delete('/drafts/:id', requireAuth, idFor('Draft'), draft.remove);
 
   return router;
 }

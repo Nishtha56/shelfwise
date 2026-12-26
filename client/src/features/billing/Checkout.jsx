@@ -1,8 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { Banknote, ShoppingCart, Smartphone } from 'lucide-react';
+import { Banknote, FilePenLine, ShoppingCart, Smartphone } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { createBill } from '../../api/bills.js';
+import { saveDraft } from '../../api/drafts.js';
 import { getProduct } from '../../api/products.js';
 import { Field, FormError } from '../../components/ui.jsx';
 import { formatMoney, toPaise } from '../../utils/format.js';
@@ -20,7 +21,10 @@ export default function Checkout() {
   const queryClient = useQueryClient();
   const [method, setMethod] = useState('cash');
   const [cash, setCash] = useState('');
-  const [customer, setCustomer] = useState({ customerName: '', customerPhone: '', customerEmail: '' });
+  const { customer, draftId } = cart;
+  // What changed since the draft was saved, for as long as that draft is open.
+  const { draftNotes = [] } = useLocation().state ?? {};
+  const [drafted, setDrafted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   // The same cart keeps the same id, so retrying after a lost reply cannot bill twice.
@@ -32,14 +36,42 @@ export default function Checkout() {
   const paid = validCash ? toPaise(cash) : 0;
   const change = paid - total;
 
+  const cartBody = () => ({
+    ...(draftId && { draftId }),
+    ...Object.fromEntries(Object.entries(customer).filter(([, value]) => value.trim())),
+    items: cart.lines.map((l) => ({ productId: l.id, quantity: l.quantity })),
+  });
+  // Ready for the next customer.
+  const reset = () => {
+    cart.clear();
+    setCash('');
+    setMethod('cash');
+    setError(null);
+    setDrafted(false);
+  };
+
+  const keepDraft = async () => {
+    setSaving(true);
+    setError(null);
+    try {
+      await saveDraft(cartBody());
+      reset();
+      setDrafted(true);
+    } catch (err) {
+      setError(err);
+    }
+    setSaving(false);
+    queryClient.invalidateQueries({ queryKey: ['drafts'] });
+  };
+
   const completeSale = async (event) => {
     event.preventDefault();
     if (!isUpi && (!validCash || change < 0)) {
       setError({ message: 'Enter cash of at least the total' });
       return;
     }
-    const items = cart.lines.map((l) => ({ productId: l.id, quantity: l.quantity }));
-    const signature = JSON.stringify(items);
+    const body = cartBody();
+    const signature = JSON.stringify(body.items);
     if (attempt.current.signature !== signature) attempt.current = { signature, requestId: crypto.randomUUID() };
 
     setSaving(true);
@@ -47,8 +79,7 @@ export default function Checkout() {
     try {
       const bill = await createBill({
         requestId: attempt.current.requestId,
-        ...Object.fromEntries(Object.entries(customer).filter(([, value]) => value.trim())),
-        items,
+        ...body,
         paymentMethod: method,
         ...(isUpi ? {} : { cashPaise: paid }),
         expectedTotalPaise: total,
@@ -71,7 +102,7 @@ export default function Checkout() {
       }
       setSaving(false);
     }
-    for (const key of ['products', 'product', 'movements', 'dashboard', 'bills']) {
+    for (const key of ['products', 'product', 'movements', 'dashboard', 'bills', 'drafts']) {
       queryClient.invalidateQueries({ queryKey: [key] });
     }
   };
@@ -86,17 +117,44 @@ export default function Checkout() {
         <h2 className="flex items-center gap-2 text-lg font-bold">
           <ShoppingCart aria-hidden="true" className="size-5" />
           Cart
+          {draftId && <span className="badge bg-amber-200 text-amber-950">Draft</span>}
         </h2>
         {cart.lines.length > 0 && (
-          <button type="button" className="cursor-pointer text-sm underline" onClick={cart.clear} disabled={saving}>
-            Clear
-          </button>
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              className="flex cursor-pointer items-center gap-1.5 rounded-lg bg-white/15 px-2.5 py-1 text-sm font-medium transition hover:bg-white/25"
+              onClick={keepDraft}
+              disabled={saving}
+            >
+              <FilePenLine aria-hidden="true" className="size-4" />
+              Save draft
+            </button>
+            <button type="button" className="cursor-pointer text-sm underline" onClick={reset} disabled={saving}>
+              Clear
+            </button>
+          </div>
         )}
       </div>
       <FormError error={error} />
+      {draftId && draftNotes.length > 0 && (
+        <ul role="status" className="space-y-1 rounded-lg bg-amber-100 p-3 text-sm text-amber-950">
+          {draftNotes.map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
+      )}
 
       {cart.lines.length === 0 ? (
         <div className="py-10 text-center text-slate-600">
+          {drafted && (
+            <p role="status" className="mb-6 rounded-lg bg-emerald-100 p-3 text-sm font-medium text-emerald-900">
+              Draft saved.{' '}
+              <Link className="underline" to="/bills">
+                See draft bills
+              </Link>
+            </p>
+          )}
           <ShoppingCart aria-hidden="true" className="mx-auto mb-3 size-12 text-emerald-200" />
           <p className="font-medium">Your cart is empty</p>
           <p className="text-sm">Tap a product to add it.</p>
@@ -241,7 +299,7 @@ export default function Checkout() {
                     autoComplete="off"
                     {...props}
                     value={customer[key]}
-                    onChange={(e) => setCustomer((c) => ({ ...c, [key]: e.target.value }))}
+                    onChange={(e) => cart.setCustomer(key, e.target.value)}
                   />
                 </Field>
               </div>

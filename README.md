@@ -12,6 +12,7 @@ A stock and expiry tracker that helps small shops see what is running out, what 
 - Protection against selling more than is in stock
 - Billing with a cart, cash or UPI payment, change calculation and printable saved bills that show the shop’s GST number
 - Profile with picture, username, phone, GST number and password change
+- Draft bills: put a cart aside, then open it again from the Bills page. A draft holds no stock and uses the current price
 - Bill history with search by customer name, phone, email or bill number, and filters for date, price range and payment method, and cash and UPI totals for the bills shown. Click a total to see only those bills
 - Discount percent per product, applied in billing and shown on the bill
 - Optional customer name, phone and email on each bill
@@ -108,13 +109,15 @@ All routes start with `/api`. All except register, login, logout and health need
 | GET | `/bills` | Bill history: `search`, `from`, `before`, `minPaise`, `maxPaise`, `paymentMethod`, `page`, `limit` |
 | GET | `/bills/:id` | One bill |
 | POST | `/bills/:id/email` | Email a bill to a customer |
+| GET, POST | `/drafts` | List draft bills, or save the cart as one (`draftId` replaces that draft) |
+| DELETE | `/drafts/:id` | Delete a draft |
 | GET | `/health` | Server check |
 
 ## Testing
 
 `npm test` runs API tests against a temporary MongoDB replica set. The first run downloads MongoDB (about 600 MB), which can exceed the test timeout; run it again once the download finishes.
 
-Result on 25 December 2026: 44 of 44 tests passed.
+Result on 26 December 2026: 47 of 47 tests passed.
 
 ## Screenshots
 

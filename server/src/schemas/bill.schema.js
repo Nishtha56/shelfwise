@@ -4,21 +4,22 @@ import { phoneField } from './profile.schema.js';
 
 const paise = z.number().int().min(0).max(100_000_000_000);
 
+export const objectId = z.string().regex(/^[0-9a-f]{24}$/i, 'Invalid id');
+
+export const cartItems = z
+  .array(z.strictObject({ productId: objectId, quantity: z.number().int().positive().max(100000) }))
+  .min(1, 'The cart is empty')
+  .max(50, 'A bill can have at most 50 products')
+  .refine((items) => new Set(items.map((i) => i.productId)).size === items.length, 'A product appears twice');
+
 export const createBillSchema = z.strictObject({
   requestId: z.uuid(),
   customerName: z.string().trim().max(60).optional(),
   customerPhone: phoneField.optional(),
   customerEmail: emailField.optional(),
-  items: z
-    .array(
-      z.strictObject({
-        productId: z.string().regex(/^[0-9a-f]{24}$/i, 'Invalid product id'),
-        quantity: z.number().int().positive().max(100000),
-      })
-    )
-    .min(1, 'The cart is empty')
-    .max(50, 'A bill can have at most 50 products')
-    .refine((items) => new Set(items.map((i) => i.productId)).size === items.length, 'A product appears twice'),
+  items: cartItems,
+  // The draft this cart was opened from. It is removed once the bill is saved.
+  draftId: objectId.optional(),
   paymentMethod: z.enum(['cash', 'upi']).default('cash'),
   // Only used for cash.
   cashPaise: paise.default(0),

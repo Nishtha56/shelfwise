@@ -6,6 +6,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi 
 import { createApp } from '../src/app.js';
 import { env } from '../src/config/env.js';
 import { Bill } from '../src/models/bill.model.js';
+import { Draft } from '../src/models/draft.model.js';
 import { StockMovement } from '../src/models/movement.model.js';
 import { Product } from '../src/models/product.model.js';
 import { User } from '../src/models/user.model.js';
@@ -18,7 +19,7 @@ let app;
 beforeAll(async () => {
   replSet = await MongoMemoryReplSet.create({ replSet: { count: 1 } });
   await mongoose.connect(replSet.getUri());
-  await Promise.all([User.init(), Product.init(), StockMovement.init(), Bill.init()]);
+  await Promise.all([User.init(), Product.init(), StockMovement.init(), Bill.init(), Draft.init()]);
 });
 
 afterAll(async () => {
@@ -27,7 +28,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
-  await Promise.all([User.deleteMany(), Product.deleteMany(), StockMovement.deleteMany(), Bill.deleteMany()]);
+  await Promise.all([User.deleteMany(), Product.deleteMany(), StockMovement.deleteMany(), Bill.deleteMany(), Draft.deleteMany()]);
   app = createApp();
 });
 
@@ -594,6 +595,67 @@ describe('bills', () => {
     expect(results.filter((r) => r.status === 201)).toHaveLength(3);
     expect(results.filter((r) => r.status === 409)).toHaveLength(3);
     expect(await stockOf(milk)).toBe(0);
+  });
+
+  describe('drafts', () => {
+    const save = (agent, lines, extra) =>
+      agent.post('/api/drafts').send({ items: lines.map(([p, quantity]) => ({ productId: p._id, quantity })), ...extra });
+    const list = async (agent) => (await agent.get('/api/drafts').expect(200)).body.data;
+
+    test('saves without touching stock, replaces the opened draft, shows the current price and deletes', async () => {
+      const agent = await signUp();
+      const milk = await addProduct(agent, { openingStock: 5 });
+      const first = (await save(agent, [[milk, 2]], { customerName: 'Ravi', customerPhone: '98' }).expect(201)).body.data;
+      expect(await stockOf(milk)).toBe(5);
+      expect((await agent.get('/api/bills')).body.meta.total).toBe(0);
+
+      await save(agent, [[milk, 3]], { draftId: first._id, customerName: 'Asha' }).expect(201);
+      await agent.patch(`/api/products/${milk._id}`).send({ sellPaise: 6000 }).expect(200);
+      const drafts = await list(agent);
+      expect(drafts).toHaveLength(1);
+      expect(drafts[0]).toMatchObject({ _id: first._id, customerName: 'Asha', items: [{ quantity: 3, product: { name: 'Milk', sellPaise: 6000 } }] });
+      expect(drafts[0].customerPhone).toBeUndefined();
+      expect(drafts[0].updatedAt).toBeTruthy();
+
+      await agent.delete(`/api/drafts/${first._id}`).expect(204);
+      await agent.delete(`/api/drafts/${first._id}`).expect(404);
+      // The opened draft was deleted elsewhere, so the cart is saved as a new one.
+      await save(agent, [[milk, 1]], { draftId: first._id }).expect(201);
+      expect(await list(agent)).toHaveLength(1);
+    });
+
+    test('goes away when its bill is saved, and stays when the sale is refused', async () => {
+      const agent = await signUp();
+      const milk = await addProduct(agent, { openingStock: 5 });
+      const draftId = (await save(agent, [[milk, 2]]).expect(201)).body.data._id;
+      await sell(agent, [[milk, 9]], { draftId }).expect(409);
+      expect(await list(agent)).toHaveLength(1);
+      await sell(agent, [[milk, 2]], { draftId }).expect(201);
+      expect(await list(agent)).toHaveLength(0);
+      expect(await stockOf(milk)).toBe(3);
+    });
+
+    test('refuses bad carts, other shops and more than 50', async () => {
+      const a = await signUp();
+      const b = await signUp('b@example.com');
+      const milk = await addProduct(a, { openingStock: 5 });
+      const bread = await addProduct(b, { openingStock: 5 });
+      const draftId = (await save(a, [[milk, 2]]).expect(201)).body.data._id;
+      await save(a, []).expect(400);
+      await save(b, [[milk, 1]]).expect(404);
+      await b.delete(`/api/drafts/${draftId}`).expect(404);
+      expect(await list(b)).toHaveLength(0);
+      // Another shop's draft id neither replaces nor removes that draft.
+      await save(b, [[bread, 1]], { draftId }).expect(201);
+      await sell(b, [[bread, 1]], { draftId }).expect(201);
+      expect((await list(a))[0].items[0].quantity).toBe(2);
+      await request(app).get('/api/drafts').expect(401);
+
+      const { owner, items } = await Draft.findById(draftId);
+      await Draft.insertMany(Array.from({ length: 49 }, () => ({ owner, items })));
+      expect((await save(a, [[milk, 1]]).expect(400)).body.error.code).toBe('LIMIT');
+      await save(a, [[milk, 1]], { draftId }).expect(201);
+    });
   });
 
   test('keeps one owner away from another', async () => {
